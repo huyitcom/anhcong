@@ -106,9 +106,13 @@ export function useBackgroundTemplates() {
       visitedIds.add(st.id);
       if (firestoreMap.has(st.id)) {
         const fsItem = firestoreMap.get(st.id)!;
+        const isStaleEffectPrompt =
+          st.category === 'lighting-effect' &&
+          fsItem.prompt?.includes('replace the background of the first image');
         result.push({
           ...st,
           ...fsItem,
+          prompt: isStaleEffectPrompt ? st.prompt : (fsItem.prompt || st.prompt),
           isActive: fsItem.isActive !== false,
           isCustom: false,
         });

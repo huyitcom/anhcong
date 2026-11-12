@@ -123,10 +123,9 @@ const SMTP_CONFIG = {
 };
 
 // Target Notification Emails
-const TARGET_EMAILS = [
-  process.env.ADMIN_EMAIL || 'huyitcom@gmail.com',
-  'photobookvietnam.net@gmail.com',
-];
+const PRIMARY_ORDER_EMAIL = 'photobookgiare@gmail.com';
+const CC_ORDER_EMAIL = 'huyitcom@gmail.com';
+const TARGET_EMAIL_DISPLAY = `${PRIMARY_ORDER_EMAIL} (CC: ${CC_ORDER_EMAIL})`;
 
 // Generate Order Email HTML Template with Direct Print Download Link & Preview
 function generateOrderEmailHtml(
@@ -269,7 +268,7 @@ function generateOrderEmailHtml(
       </div>
     </div>
     <div class="footer">
-      Email thông báo đơn hàng tự động từ Photobook Vietnam (Gửi tới: <b>${TARGET_EMAILS.join(', ')}</b>).<br>
+      Email thông báo đơn hàng tự động từ Photobook Vietnam (Gửi tới: <b>${TARGET_EMAIL_DISPLAY}</b>).<br>
       File ảnh thiết kế tối ưu JPG/WEBP đã được đính kèm và lưu trữ sẵn sàng để in.
     </div>
   </div>
@@ -328,15 +327,35 @@ async function sendOrderEmail(
 
   if (order.designImageData && order.designImageData.startsWith('data:image')) {
     try {
-      const base64Data = order.designImageData.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = order.designImageData.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
       imageBuffer = Buffer.from(base64Data, 'base64');
 
-      const filePath = path.join(UPLOADS_DIR, fileName);
-      fs.writeFileSync(filePath, imageBuffer);
-      console.log(`[Uploads] Saved design image to disk: ${filePath} (${(imageBuffer.length / 1024).toFixed(1)} KB)`);
+      try {
+        const filePath = path.join(UPLOADS_DIR, fileName);
+        fs.writeFileSync(filePath, imageBuffer);
+        console.log(`[Uploads] Saved design image to disk: ${filePath} (${(imageBuffer.length / 1024).toFixed(1)} KB)`);
 
-      if (baseUrl) {
-        downloadUrl = `${baseUrl}/uploads/${fileName}`;
+        if (baseUrl) {
+          downloadUrl = `${baseUrl}/uploads/${fileName}`;
+        }
+      } catch (fsErr) {
+        console.warn('[Uploads Warning] Local disk write skipped or failed:', fsErr);
+      }
+
+      // Upload to Cloudinary for permanent download link
+      try {
+        const publicIdClean = fileName.replace(/\.[^/.]+$/, '');
+        const uploadRes = await cloudinary.uploader.upload(order.designImageData, {
+          folder: 'wedding-print-orders',
+          public_id: publicIdClean,
+          resource_type: 'image',
+        });
+        if (uploadRes && uploadRes.secure_url) {
+          downloadUrl = uploadRes.secure_url.replace('/upload/', '/upload/fl_attachment/');
+          console.log(`[Cloudinary Order Upload] Saved permanent order image: ${downloadUrl}`);
+        }
+      } catch (cloudErr) {
+        console.error('[Cloudinary Order Upload Error] Falling back to local URL:', cloudErr);
       }
     } catch (saveErr) {
       console.error('[Uploads Error] Could not save design image:', saveErr);
@@ -345,7 +364,7 @@ async function sendOrderEmail(
 
   const hasAttachment = Boolean(imageBuffer);
   const { subject, html, text } = generateOrderEmailHtml(order, hasAttachment, fileName, downloadUrl);
-  const targetEmailStr = TARGET_EMAILS.join(', ');
+  const targetEmailStr = TARGET_EMAIL_DISPLAY;
 
   try {
     const transporter = nodemailer.createTransport({
@@ -360,7 +379,8 @@ async function sendOrderEmail(
 
     const mailOptions: any = {
       from: `"Photobook Vietnam" <${SMTP_CONFIG.user}>`,
-      to: TARGET_EMAILS,
+      to: PRIMARY_ORDER_EMAIL,
+      cc: CC_ORDER_EMAIL,
       replyTo: order.customerEmail || undefined,
       subject: subject,
       text: text,

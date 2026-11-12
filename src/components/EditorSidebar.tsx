@@ -23,6 +23,8 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { TemplatePickerModal } from './TemplatePickerModal';
+import { EffectPickerModal } from './EffectPickerModal';
+import { effectTemplates } from '../data/effectTemplates';
 import { useBackgroundTemplates } from '../lib/backgroundTemplatesService';
 
 interface EditorSidebarProps {
@@ -179,7 +181,9 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
 }) => {
   const { activeTemplates } = useBackgroundTemplates();
   const [activeTab, setActiveTab] = useState<'text' | 'style' | 'ai-bg'>('text');
+  const [aiSubTab, setAiSubTab] = useState<'backgrounds' | 'effects'>('backgrounds');
   const [isPickerModalOpen, setIsPickerModalOpen] = useState(false);
+  const [isEffectPickerOpen, setIsEffectPickerOpen] = useState(false);
 
   const updateText = (key: keyof TextConfig, value: any) => {
     onChangeTextConfig({ ...textConfig, [key]: value });
@@ -766,59 +770,151 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
           </div>
         )}
 
-        {/* TAB 3: AI BACKGROUNDS */}
+        {/* TAB 3: AI BACKGROUNDS & LIGHTING EFFECTS */}
         {activeTab === 'ai-bg' && (
           <div className="space-y-4 animate-fade-in">
-            {/* Quick Templates Browser */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h5 className="font-bold text-xs text-stone-800 uppercase tracking-wider">
-                  Kho Mẫu Phông Nền ({activeTemplates.length} Mẫu)
-                </h5>
-                <span className="text-[10px] text-stone-400">Bấm để áp dụng</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                {activeTemplates.map((tmpl) => (
-                  <button
-                    key={tmpl.id}
-                    type="button"
-                    onClick={() => onOpenAIBackground?.(tmpl.id)}
-                    className="group text-left rounded-xl overflow-hidden border border-stone-200 hover:border-sky-500 bg-white hover:shadow-xs transition flex flex-col cursor-pointer"
-                  >
-                    <div className="w-full aspect-[3/4] bg-stone-100 overflow-hidden relative">
-                      <img
-                        src={tmpl.thumbnailUrl}
-                        alt={tmpl.name_vn}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                        loading="lazy"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src =
-                            'https://images.unsplash.com/photo-1519741497674-611481863552?w=500&auto=format&fit=crop&q=80';
-                        }}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition flex items-end p-2">
-                        <span className="text-[10px] text-white font-bold flex items-center gap-1">
-                          <Wand2 className="w-3 h-3 text-sky-400" />
-                          Chọn mẫu này
-                        </span>
-                      </div>
-                    </div>
-                    <div className="p-2">
-                      <p className="font-semibold text-xs text-stone-800 truncate group-hover:text-sky-600 transition">
-                        {tmpl.name_vn}
-                      </p>
-                      <p className="text-[10px] text-stone-400 truncate">
-                        {tmpl.name}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
+            {/* Sub-tab Switcher: Mẫu Phông Nền vs Tạo Hiệu Ứng */}
+            <div className="grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200">
+              <button
+                type="button"
+                onClick={() => setAiSubTab('backgrounds')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  aiSubTab === 'backgrounds'
+                    ? 'bg-white text-sky-700 shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <Wand2 className="w-3.5 h-3.5" />
+                <span>Mẫu Phông Nền</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAiSubTab('effects')}
+                className={`py-2 px-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  aiSubTab === 'effects'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Tạo Hiệu Ứng ({effectTemplates.length})</span>
+              </button>
             </div>
+
+            {aiSubTab === 'effects' ? (
+              <div>
+                <div className="flex items-center justify-between mb-2.5">
+                  <h5 className="font-bold text-xs text-stone-800 uppercase tracking-wider">
+                    Chọn một hiệu ứng ({effectTemplates.length})
+                  </h5>
+                  <button
+                    type="button"
+                    onClick={() => setIsEffectPickerOpen(true)}
+                    className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Mở rộng</span>
+                    <ChevronRight className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {effectTemplates.map((effect) => (
+                    <button
+                      key={effect.id}
+                      type="button"
+                      onClick={() => onOpenAIBackground?.(effect.id)}
+                      className="group text-center flex flex-col items-center cursor-pointer"
+                    >
+                      <div className="w-full aspect-[3/4] rounded-xl overflow-hidden border-2 border-blue-500 group-hover:border-blue-600 bg-stone-100 relative shadow-xs group-hover:shadow-md transition">
+                        <img
+                          src={effect.thumbnailUrl}
+                          alt={effect.name_vn}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).src =
+                              'https://images.unsplash.com/photo-1519741497674-611481863552?w=500&auto=format&fit=crop&q=80';
+                          }}
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition flex items-end justify-center p-2">
+                          <span className="text-[10px] text-white font-bold flex items-center gap-1">
+                            <Sparkles className="w-3 h-3 text-blue-300" />
+                            Chọn hiệu ứng
+                          </span>
+                        </div>
+                      </div>
+                      <p className="mt-1.5 font-medium text-xs text-stone-900 group-hover:text-blue-600 transition">
+                        {effect.name_vn}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              /* Quick Templates Browser */
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h5 className="font-bold text-xs text-stone-800 uppercase tracking-wider">
+                    Kho Mẫu Phông Nền ({activeTemplates.filter((t) => t.category !== 'lighting-effect').length} Mẫu)
+                  </h5>
+                  <span className="text-[10px] text-stone-400">Bấm để áp dụng</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {activeTemplates
+                    .filter((t) => t.category !== 'lighting-effect')
+                    .map((tmpl) => (
+                      <button
+                        key={tmpl.id}
+                        type="button"
+                        onClick={() => onOpenAIBackground?.(tmpl.id)}
+                        className="group text-left rounded-xl overflow-hidden border border-stone-200 hover:border-sky-500 bg-white hover:shadow-xs transition flex flex-col cursor-pointer"
+                      >
+                        <div className="w-full aspect-[3/4] bg-stone-100 overflow-hidden relative">
+                          <img
+                            src={tmpl.thumbnailUrl}
+                            alt={tmpl.name_vn}
+                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src =
+                                'https://images.unsplash.com/photo-1519741497674-611481863552?w=500&auto=format&fit=crop&q=80';
+                            }}
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition flex items-end p-2">
+                            <span className="text-[10px] text-white font-bold flex items-center gap-1">
+                              <Wand2 className="w-3 h-3 text-sky-400" />
+                              Chọn mẫu này
+                            </span>
+                          </div>
+                        </div>
+                        <div className="p-2">
+                          <p className="font-semibold text-xs text-stone-800 truncate group-hover:text-sky-600 transition">
+                            {tmpl.name_vn}
+                          </p>
+                          <p className="text-[10px] text-stone-400 truncate">
+                            {tmpl.name}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {/* Effect Picker Modal ("Chọn một hiệu ứng") */}
+      <EffectPickerModal
+        isOpen={isEffectPickerOpen}
+        onClose={() => setIsEffectPickerOpen(false)}
+        onSelectEffect={(eff) => {
+          onOpenAIBackground?.(eff.id);
+        }}
+      />
     </div>
   );
 };

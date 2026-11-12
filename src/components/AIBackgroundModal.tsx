@@ -30,6 +30,8 @@ import { parseApiResponse, compressImageForAi } from '../utils/apiHelper';
 import { createImageThumbnail } from '../utils/imageUtils';
 import { saveRenderToHistory } from '../utils/renderHistory';
 import { RenderHistoryModal } from './RenderHistoryModal';
+import { effectTemplates } from '../data/effectTemplates';
+import { EffectPickerModal } from './EffectPickerModal';
 
 interface AIBackgroundModalProps {
   isOpen: boolean;
@@ -115,17 +117,20 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
   const [viewMode, setViewMode] = useState<'result' | 'compare'>('result');
   const [renderSuccessToast, setRenderSuccessToast] = useState<string | null>(null);
 
-  // Topup & History Modal States
+  // Topup, History & Effect Picker Modal States
   const [isTopupOpen, setIsTopupOpen] = useState<boolean>(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [isEffectPickerOpen, setIsEffectPickerOpen] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedSlotIndex(initialSlotIndex);
     if (initialTemplateId) {
       setSelectedTemplateId(initialTemplateId);
-      // Auto-set matching category if applicable
+      const isEffect = effectTemplates.some((e) => e.id === initialTemplateId);
       const matched = activeTemplates.find((t) => t.id === initialTemplateId);
-      if (matched && matched.category) {
+      if (isEffect || matched?.category === 'lighting-effect') {
+        setSelectedCategory('lighting-effect');
+      } else if (matched && matched.category) {
         setSelectedCategory('all');
       }
       // Smoothly scroll the selected template into view inside the grid
@@ -137,7 +142,9 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
       }, 150);
     } else if (activeTemplates.length > 0) {
       setSelectedTemplateId((prev) => {
-        const exists = activeTemplates.some((t) => t.id === prev);
+        const exists =
+          activeTemplates.some((t) => t.id === prev) ||
+          effectTemplates.some((e) => e.id === prev);
         return exists && prev !== 'floral-arch-door' ? prev : activeTemplates[0].id;
       });
     }
@@ -150,17 +157,33 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
   const currentCredits = userProfile?.credits ?? 0;
   const cost = CREDIT_COSTS[selectedResolution];
 
-  // Filtered Templates
-  const filteredTemplates = activeTemplates.filter((tmpl) => {
-    const matchCategory =
-      selectedCategory === 'all' || tmpl.category === selectedCategory;
-    const matchSearch =
-      tmpl.name_vn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      tmpl.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchCategory && matchSearch;
-  });
+  // Filtered Templates: when 'lighting-effect' is selected, show the 7 effect templates in exact 1..7 order
+  const filteredTemplates = (() => {
+    if (selectedCategory === 'lighting-effect') {
+      const mergedEffects = effectTemplates.map((et) => {
+        const override = activeTemplates.find((at) => at.id === et.id);
+        return override || et;
+      });
+      return mergedEffects.filter(
+        (tmpl) =>
+          tmpl.name_vn.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          tmpl.name.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    return activeTemplates.filter((tmpl) => {
+      const matchCategory =
+        selectedCategory === 'all'
+          ? tmpl.category !== 'lighting-effect'
+          : tmpl.category === selectedCategory;
+      const matchSearch =
+        tmpl.name_vn.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        tmpl.name.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchCategory && matchSearch;
+    });
+  })();
 
   const selectedTemplate =
+    effectTemplates.find((e) => e.id === selectedTemplateId) ||
     activeTemplates.find((t) => t.id === selectedTemplateId) ||
     activeTemplates[0];
 
@@ -875,13 +898,55 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
 
             {/* Right Column: Template Library (54%) */}
             <div className="w-full lg:w-[54%] flex flex-col p-4 sm:p-5 overflow-hidden">
+              {/* Top Mode Switcher: Mẫu Phông Nền vs Tạo Hiệu Ứng */}
+              <div className="grid grid-cols-2 gap-1.5 mb-3 bg-stone-100 p-1 rounded-xl border border-stone-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedCategory === 'lighting-effect') {
+                      setSelectedCategory('all');
+                      const firstBg = activeTemplates.find((t) => t.category !== 'lighting-effect');
+                      if (firstBg) setSelectedTemplateId(firstBg.id);
+                    }
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                    selectedCategory !== 'lighting-effect'
+                      ? 'bg-white text-sky-700 shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <Wand2 className="w-3.5 h-3.5" />
+                  <span>Chọn mẫu phông nền</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory('lighting-effect');
+                    const isAlreadyEffect = effectTemplates.some((e) => e.id === selectedTemplateId);
+                    if (!isAlreadyEffect && effectTemplates[0]) {
+                      setSelectedTemplateId(effectTemplates[0].id);
+                    }
+                  }}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                    selectedCategory === 'lighting-effect'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Tạo hiệu ứng ({effectTemplates.length})</span>
+                </button>
+              </div>
+
               {/* Step 2: Header & Search */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
                 <label className="text-xs font-bold uppercase tracking-wider text-stone-700 flex items-center gap-1.5">
                   <span className="w-5 h-5 rounded-full bg-stone-900 text-white text-[10px] flex items-center justify-center">
                     2
                   </span>
-                  Chọn mẫu phông nền ({activeTemplates.length} Mẫu)
+                  {selectedCategory === 'lighting-effect'
+                    ? `Chọn một hiệu ứng (${filteredTemplates.length} Hiệu ứng)`
+                    : `Chọn mẫu phông nền (${filteredTemplates.length} Mẫu)`}
                 </label>
 
                 {/* Search input */}
@@ -889,7 +954,11 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
                   <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Tìm phông nền..."
+                    placeholder={
+                      selectedCategory === 'lighting-effect'
+                        ? 'Tìm hiệu ứng...'
+                        : 'Tìm phông nền...'
+                    }
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-100 rounded-lg border border-stone-200 focus:outline-hidden focus:border-sky-500"
@@ -897,65 +966,114 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
                 </div>
               </div>
 
-              {/* Category Filter Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-2 hide-scrollbar">
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => setSelectedCategory(cat.id)}
-                    className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
-                      selectedCategory === cat.id
-                        ? 'bg-sky-600 text-white shadow-xs'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
-              </div>
+              {/* Category Filter Pills (Only shown for Background Templates) */}
+              {selectedCategory !== 'lighting-effect' && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-2.5 mb-2 hide-scrollbar">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`shrink-0 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                        selectedCategory === cat.id
+                          ? 'bg-sky-600 text-white shadow-xs'
+                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+              )}
 
-              {/* Template Grid */}
+              {/* Template / Effect Grid */}
               <div className="flex-1 overflow-y-auto pr-1">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {filteredTemplates.map((template) => {
-                    const isSelected = selectedTemplateId === template.id;
-                    return (
-                      <div
-                        key={template.id}
-                        id={`ai-tmpl-card-${template.id}`}
-                        onClick={() => setSelectedTemplateId(template.id)}
-                        className={`group relative rounded-2xl overflow-hidden border-2 cursor-pointer transition flex flex-col bg-white shadow-xs ${
-                          isSelected
-                            ? 'border-sky-600 ring-2 ring-sky-400/40 shadow-md'
-                            : 'border-stone-200 hover:border-stone-300'
-                        }`}
-                      >
-                        <div className="aspect-[3/4] overflow-hidden bg-stone-100 relative">
-                          <img
-                            src={template.thumbnailUrl}
-                            alt={template.name_vn}
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                          />
-                          {isSelected && (
-                            <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-sky-600 text-white flex items-center justify-center shadow-md">
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="p-2 text-center bg-white">
-                          <h4 className="font-bold text-xs text-stone-800 truncate">
+                {selectedCategory === 'lighting-effect' ? (
+                  /* Effects Grid styled directly after user's screenshot */
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 pt-1 pb-2">
+                    {filteredTemplates.map((template) => {
+                      const isSelected = selectedTemplateId === template.id;
+                      return (
+                        <div
+                          key={template.id}
+                          id={`ai-tmpl-card-${template.id}`}
+                          onClick={() => setSelectedTemplateId(template.id)}
+                          className="group cursor-pointer flex flex-col items-center"
+                        >
+                          <div
+                            className={`w-full aspect-[3/4] rounded-xl overflow-hidden border-2 transition relative bg-stone-100 ${
+                              isSelected
+                                ? 'border-blue-600 ring-2 ring-blue-400/50 shadow-md'
+                                : 'border-blue-500 hover:border-blue-600 shadow-xs'
+                            }`}
+                          >
+                            <img
+                              src={template.thumbnailUrl}
+                              alt={template.name_vn}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            />
+                            {isSelected && (
+                              <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md">
+                                <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              </div>
+                            )}
+                          </div>
+                          <h4
+                            className={`mt-1.5 text-xs text-center leading-tight ${
+                              isSelected
+                                ? 'font-bold text-blue-700'
+                                : 'font-medium text-stone-900 group-hover:text-blue-600'
+                            }`}
+                          >
                             {template.name_vn}
                           </h4>
-                          {template.promptPortrait && template.promptPortrait.trim().length > 0 && (
-                            <span className="inline-block mt-0.5 text-[9px] font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded-full border border-purple-200">
-                              2 Kiểu ảnh
-                            </span>
-                          )}
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {filteredTemplates.map((template) => {
+                      const isSelected = selectedTemplateId === template.id;
+                      return (
+                        <div
+                          key={template.id}
+                          id={`ai-tmpl-card-${template.id}`}
+                          onClick={() => setSelectedTemplateId(template.id)}
+                          className={`group relative rounded-2xl overflow-hidden border-2 cursor-pointer transition flex flex-col bg-white shadow-xs ${
+                            isSelected
+                              ? 'border-sky-600 ring-2 ring-sky-400/40 shadow-md'
+                              : 'border-stone-200 hover:border-stone-300'
+                          }`}
+                        >
+                          <div className="aspect-[3/4] overflow-hidden bg-stone-100 relative">
+                            <img
+                              src={template.thumbnailUrl}
+                              alt={template.name_vn}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                            />
+                            {isSelected && (
+                              <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-sky-600 text-white flex items-center justify-center shadow-md">
+                                <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              </div>
+                            )}
+                          </div>
+                          <div className="p-2 text-center bg-white">
+                            <h4 className="font-bold text-xs text-stone-800 truncate">
+                              {template.name_vn}
+                            </h4>
+                            {template.promptPortrait && template.promptPortrait.trim().length > 0 && (
+                              <span className="inline-block mt-0.5 text-[9px] font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded-full border border-purple-200">
+                                2 Kiểu ảnh
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Framing Mode: Chân dung vs Toàn thân - Mặc định ẩn, chỉ hiện khi mẫu có nhập cả 2 Prompt Chân Dung & Toàn Thân */}
@@ -1069,7 +1187,11 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
                     ) : (
                       <>
                         <Wand2 className="w-4 h-4" />
-                        <span>Ghép Ngay ({cost} lượt)</span>
+                        <span>
+                          {selectedCategory === 'lighting-effect'
+                            ? `Tạo Hiệu Ứng Ngay (${cost} lượt)`
+                            : `Ghép Ngay (${cost} lượt)`}
+                        </span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
@@ -1080,6 +1202,17 @@ export const AIBackgroundModal: React.FC<AIBackgroundModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Effect Picker Full Modal ("Chọn một hiệu ứng") */}
+      <EffectPickerModal
+        isOpen={isEffectPickerOpen}
+        onClose={() => setIsEffectPickerOpen(false)}
+        selectedEffectId={selectedTemplateId}
+        onSelectEffect={(eff) => {
+          setSelectedCategory('lighting-effect');
+          setSelectedTemplateId(eff.id);
+        }}
+      />
 
       {/* Topup Credits Modal */}
       <TopupCreditsModal

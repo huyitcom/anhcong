@@ -158,7 +158,7 @@ interface OrderPrintModalProps {
   textConfig: TextConfig;
   posterSettings: PosterSettings;
   templateId: string;
-  onGetDesignDataUrl?: () => Promise<string | null>;
+  onGetDesignDataUrl?: (options?: { forEmailOrder?: boolean }) => Promise<string | null>;
 }
 
 export const OrderPrintModal: React.FC<OrderPrintModalProps> = ({
@@ -278,7 +278,7 @@ export const OrderPrintModal: React.FC<OrderPrintModalProps> = ({
     let designImageData: string | null = null;
     if (onGetDesignDataUrl) {
       try {
-        designImageData = await onGetDesignDataUrl();
+        designImageData = await onGetDesignDataUrl({ forEmailOrder: true });
       } catch (err) {
         console.warn('Could not capture design image preview:', err);
       }

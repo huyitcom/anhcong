@@ -195,7 +195,7 @@ export default function App() {
   };
 
   // Get Canvas Image Data URL for Order Email Submission & High-Res Export (High-Resolution 300DPI JPEG)
-  const handleGetDesignDataUrl = async (): Promise<string | null> => {
+  const handleGetDesignDataUrl = async (options?: { forEmailOrder?: boolean }): Promise<string | null> => {
     if (!posterRef.current) return null;
 
     // Temporarily activate export mode and unselect any active slot to hide all UI controls and selection rings
@@ -224,7 +224,7 @@ export default function App() {
       const { width: targetWidth } = getPrintDimensions(posterSettings.aspectRatio);
       const baseWidth = posterSettings.aspectRatio === '3:2' ? 820 : posterSettings.aspectRatio === '80:180' ? 520 : 560;
       const elemWidth = posterRef.current.offsetWidth || baseWidth;
-      const pixelRatio = targetWidth / elemWidth;
+      const fullPixelRatio = targetWidth / elemWidth;
 
       // Get custom fonts embedded directly as base64 CSS to prevent font substitution fallback
       const fontEmbedCSS = await getEmbeddedFontCSS(posterRef.current, [
@@ -235,44 +235,41 @@ export default function App() {
         textConfig.subtextFont,
       ]);
 
-      // We only pass pixelRatio. We DO NOT pass canvasWidth/canvasHeight because
-      // html-to-image calculates canvas.width = canvasWidth * pixelRatio, which would multiply the dimensions twice!
-      const rawDataUrl = await toJpeg(posterRef.current, {
-        pixelRatio: pixelRatio,
-        quality: 0.92,
-        backgroundColor: posterSettings.bgColor || '#ffffff',
-        cacheBust: true,
-        fontEmbedCSS: fontEmbedCSS,
-        filter: exportFilter,
-      });
+      // For email order submission, keep payload under Vercel's 4.5MB serverless request body limit
+      // while still delivering a high-res ~2000-3000px 300DPI print file.
+      // For direct VIP download, try full 300DPI first and step down if browser canvas hits GPU max size (which returns "data:,").
+      const candidateRatios = options?.forEmailOrder
+        ? [3.5, 2.5, 2, 1.5]
+        : [fullPixelRatio, 6, 4, 3, 2];
 
-      // Inject standard 300 DPI JFIF metadata so Photoshop & print tools detect 300 DPI immediately
-      return setDpiInJpegDataUrl(rawDataUrl, 300);
-    } catch (err) {
-      console.error('Failed to capture high-res canvas at 300 DPI, attempting safe fallback:', err);
-      try {
-        const baseWidth = posterSettings.aspectRatio === '3:2' ? 820 : posterSettings.aspectRatio === '80:180' ? 520 : 560;
-        const elemWidth = posterRef.current.offsetWidth || baseWidth;
-        const fallbackRatio = posterSettings.aspectRatio === '22:30' ? (2598 / elemWidth) : posterSettings.aspectRatio === '80:180' ? (6299 / elemWidth) : 4;
-        const fontEmbedCSS = await getEmbeddedFontCSS(posterRef.current, [
-          textConfig.namesFont,
-          textConfig.taglineFont,
-          textConfig.dateFont,
-          textConfig.connectorFont,
-          textConfig.subtextFont,
-        ]);
-        const fallbackDataUrl = await toJpeg(posterRef.current, {
-          pixelRatio: fallbackRatio,
-          quality: 0.90,
-          backgroundColor: posterSettings.bgColor || '#ffffff',
-          fontEmbedCSS: fontEmbedCSS,
-          filter: exportFilter,
-        });
-        return setDpiInJpegDataUrl(fallbackDataUrl, 300);
-      } catch (fallbackErr) {
-        console.error('Fallback export also failed:', fallbackErr);
-        return null;
+      const maxBase64Length = options?.forEmailOrder ? 3.8 * 1024 * 1024 : Infinity;
+
+      for (const ratio of candidateRatios) {
+        try {
+          const quality = options?.forEmailOrder && ratio >= 3 ? 0.86 : 0.92;
+          const rawDataUrl = await toJpeg(posterRef.current, {
+            pixelRatio: ratio,
+            quality,
+            backgroundColor: posterSettings.bgColor || '#ffffff',
+            fontEmbedCSS,
+            filter: exportFilter,
+          });
+
+          // Note: when canvas exceeds browser max area, canvas.toDataURL() returns "data:," without throwing!
+          if (
+            rawDataUrl &&
+            rawDataUrl.startsWith('data:image/jpeg;base64,') &&
+            rawDataUrl.length > 5000 &&
+            rawDataUrl.length <= maxBase64Length
+          ) {
+            return setDpiInJpegDataUrl(rawDataUrl, 300);
+          }
+        } catch (tierErr) {
+          console.warn(`Export at pixelRatio ${ratio} failed, trying next tier:`, tierErr);
+        }
       }
+
+      return null;
     } finally {
       // Restore UI controls and normal editing mode
       posterRef.current?.classList.remove('export-mode');

@@ -1,3 +1,5 @@
+import { effectTemplates } from './effectTemplates';
+
 export interface BackgroundTemplate {
   id: string;
   name: string;
@@ -7,7 +9,7 @@ export interface BackgroundTemplate {
   promptPortrait?: string;
   promptFullBody?: string;
   bgDescription?: string;
-  category?: 'wedding-arch' | 'indoor-studio' | 'nature-outdoor' | 'art-luxury';
+  category?: 'wedding-arch' | 'indoor-studio' | 'nature-outdoor' | 'art-luxury' | 'lighting-effect';
 }
 
 export const BACKGROUND_CATEGORIES = [
@@ -380,6 +382,7 @@ export function createFullBodyPrompt(backgroundDescription: string): string {
 }
 
 export const backgroundTemplates: BackgroundTemplate[] = [
+  ...[...effectTemplates].reverse(),
   {
     id: 'floral-arch-door',
     name: 'Floral Arch Doorway',
