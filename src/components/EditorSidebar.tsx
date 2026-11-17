@@ -488,7 +488,7 @@ export const EditorSidebar: React.FC<EditorSidebarProps> = ({
                   rows={2}
                   value={textConfig.dateText}
                   onChange={(e) => updateText('dateText', e.target.value)}
-                  placeholder="10.06&#10;2024"
+                  placeholder="10.06&#10;2026"
                   className="w-full px-2.5 py-1.5 text-xs border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none bg-white font-mono"
                 />
               </div>

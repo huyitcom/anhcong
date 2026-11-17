@@ -59,23 +59,33 @@ export const PosterCanvas: React.FC<PosterCanvasProps> = ({
 
   useEffect(() => {
     if (!wrapperRef.current) return;
-    
-    // Create a ResizeObserver to monitor the wrapper's available width
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        // We use Math.floor on the width to avoid fractional pixel jitter
-        // We add a small buffer (16px) for padding so it doesn't touch the very edges
-        const availableWidth = Math.floor(entry.contentRect.width) - 16;
-        // Scale down if available width is less than baseWidth. Don't scale up past 1.
-        const newScale = Math.min(1, availableWidth / baseWidth);
-        setScale(newScale);
-      }
+
+    const updateScale = () => {
+      if (!wrapperRef.current) return;
+      const availableWidth = Math.max(260, Math.floor(wrapperRef.current.clientWidth) - 16);
+      // Reserve ~124px for top Navbar, workspace padding, and bottom helper caption so the entire poster fits on screen without vertical scrolling
+      const availableHeight = Math.max(360, Math.floor(window.innerHeight - 124));
+
+      const widthScale = availableWidth / baseWidth;
+      const heightScale = availableHeight / baseHeight;
+
+      const newScale = Math.min(widthScale, heightScale, 2.2);
+      setScale(newScale);
+    };
+
+    updateScale();
+
+    const observer = new ResizeObserver(() => {
+      updateScale();
     });
 
     observer.observe(wrapperRef.current);
-    return () => observer.disconnect();
-  }, [baseWidth]);
+    window.addEventListener('resize', updateScale);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateScale);
+    };
+  }, [baseWidth, baseHeight]);
   // --------------------------------
 
   const panRef = useRef<{
@@ -890,7 +900,7 @@ export const PosterCanvas: React.FC<PosterCanvasProps> = ({
                 }}
                 className="text-xs sm:text-sm font-bold tracking-widest text-stone-800 mt-1"
               >
-                {textConfig.dateText ? textConfig.dateText.replace(/\n/g, ' . ') : '10.08.2024'}
+                {textConfig.dateText ? textConfig.dateText.replace(/\n/g, ' . ') : '10.08.2026'}
               </div>
             </div>
           </div>
@@ -1015,7 +1025,7 @@ export const PosterCanvas: React.FC<PosterCanvasProps> = ({
                 }}
                 className="text-xs sm:text-sm font-medium tracking-[0.3em] text-stone-700 mt-0.5"
               >
-                {textConfig.dateText ? textConfig.dateText.replace(/\n/g, ' / ') : '15 / 05 / 2025'}
+                {textConfig.dateText ? textConfig.dateText.replace(/\n/g, ' / ') : '15 / 05 / 2026'}
               </div>
             </div>
           </div>
@@ -1995,7 +2005,7 @@ export const PosterCanvas: React.FC<PosterCanvasProps> = ({
                   }}
                   className="text-xs sm:text-sm font-semibold uppercase whitespace-nowrap"
                 >
-                  EST. {textConfig.dateText?.split(/[-/.]/)[2] || '2026'}
+                  EST. {textConfig.dateText?.split(/[-/.\n\s]+/)[2] || '2026'}
                 </div>
               </div>
             </div>
@@ -2135,7 +2145,7 @@ export const PosterCanvas: React.FC<PosterCanvasProps> = ({
                 }}
                 className="text-sm sm:text-[15px] font-semibold tracking-[0.15em] mt-2"
               >
-                {textConfig.dateText ? textConfig.dateText.replace(/\n/g, ' - ') : '20 - 10 - 2027'}
+                {textConfig.dateText ? textConfig.dateText.replace(/\n/g, ' - ') : '20 - 10 - 2026'}
               </div>
             </div>
 

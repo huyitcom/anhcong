@@ -222,7 +222,7 @@ export const DEFAULT_TEXT_CONFIG: TextConfig = {
   taglineColor: '#1c1917',
   taglineLetterSpacing: 4,
 
-  dateText: '10.06\n2024',
+  dateText: '10.06\n2026',
   dateFont: 'Bodoni Moda',
   dateFontSize: 58,
   dateColor: '#1c1917',

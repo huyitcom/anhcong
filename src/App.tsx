@@ -287,7 +287,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-stone-100 font-sans text-stone-900 selection:bg-sky-200 selection:text-sky-900">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-stone-100 font-sans text-stone-900 selection:bg-sky-200 selection:text-sky-900">
       {/* Top Navbar */}
       <Navbar
         onOpenOrderModal={() => {
@@ -299,10 +299,10 @@ export default function App() {
       />
 
       {/* Main App Layout: Left Workspace + Right Control Panel */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* Workspace Center Display */}
-        <main className="flex-1 bg-stone-200/60 overflow-y-auto p-4 sm:p-6 flex flex-col items-center justify-start min-h-[500px]">
-          <div className="w-full max-w-4xl flex flex-col items-center">
+        <main className="flex-1 min-h-0 bg-stone-200/60 overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center">
+          <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center">
             <PosterCanvas
               templateId={templateId}
               slots={slots}
@@ -318,7 +318,7 @@ export default function App() {
               isExporting={isExporting}
             />
 
-            <p className="text-xs text-stone-500 mt-4 mb-2 text-center">
+            <p className="text-xs text-stone-500 mt-2 shrink-0 text-center">
               💡 Kéo thả file ảnh trực tiếp vào từng ô, hoặc kéo di chuột trên ảnh để chỉnh vị trí lên/xuống/trái/phải.
             </p>
           </div>
