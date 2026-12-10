@@ -1,129 +1,230 @@
 {
-  "entities": {
-    "user": {
-      "title": "User Profile",
-      "description": "User profile with role and AI render credits tracking",
-      "type": "object",
-      "properties": {
-        "uid": { "type": "string" },
-        "email": { "type": "string" },
-        "displayName": { "type": "string" },
-        "photoURL": { "type": "string" },
-        "role": { "type": "string", "enum": ["admin", "vip", "user"] },
-        "credits": { "type": "number" },
-        "totalRendered": { "type": "number" },
-        "createdAt": { "type": "string" },
-        "updatedAt": { "type": "string" }
-      },
-      "required": ["uid", "email"]
+  "projectInfo": {
+    "name": "Smart Pix VIP Authentication & AI Credits",
+    "description": "User authentication, VIP role management, AI render credits, and album annotations for Smart Pix."
+  },
+  "roles": [
+    {
+      "name": "admin",
+      "description": "System administrator with full access."
     },
-    "topupRequest": {
-      "title": "Top-up Request",
-      "description": "Payment and credit top-up requests submitted by users",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "userEmail": { "type": "string" },
-        "userName": { "type": "string" },
-        "packageName": { "type": "string" },
-        "creditsAmount": { "type": "number" },
-        "amountVnd": { "type": "number" },
-        "transferCode": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"] },
-        "createdAt": { "type": "string" },
-        "notes": { "type": "string" }
-      },
-      "required": ["userId", "creditsAmount", "amountVnd", "transferCode", "status"]
+    {
+      "name": "vip",
+      "description": "VIP user who can access premium features like local filtering and AI retouch."
     },
-    "payosOrder": {
-      "title": "PayOS Order",
-      "description": "Automated PayOS VietQR payment orders for credit topup",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "orderCode": { "type": "number" },
-        "userId": { "type": "string" },
-        "userEmail": { "type": "string" },
-        "packageName": { "type": "string" },
-        "creditsAmount": { "type": "number" },
-        "amountVnd": { "type": "number" },
-        "status": { "type": "string", "enum": ["PENDING", "PAID", "CANCELLED"] },
-        "createdAt": { "type": "string" },
-        "paidAt": { "type": "string" }
-      },
-      "required": ["orderCode", "userId", "creditsAmount", "amountVnd", "status"]
+    {
+      "name": "user",
+      "description": "Standard authenticated user."
+    }
+  ],
+  "collections": [
+    {
+      "name": "users",
+      "description": "User profiles, roles, and AI render credit balances.",
+      "documentId": "{userId}",
+      "fields": [
+        {
+          "name": "email",
+          "type": "string",
+          "description": "User's email address.",
+          "required": true
+        },
+        {
+          "name": "displayName",
+          "type": "string",
+          "description": "User's display name."
+        },
+        {
+          "name": "photoURL",
+          "type": "string",
+          "description": "User's profile picture URL."
+        },
+        {
+          "name": "role",
+          "type": "string",
+          "description": "User's role (admin, vip, user). Defaults to user.",
+          "required": true
+        },
+        {
+          "name": "credits",
+          "type": "number",
+          "description": "Available AI render credits."
+        },
+        {
+          "name": "renderCount",
+          "type": "number",
+          "description": "Total AI renders completed."
+        },
+        {
+          "name": "createdAt",
+          "type": "timestamp",
+          "description": "When the user was created.",
+          "required": true
+        }
+      ],
+      "rules": {
+        "read": "true",
+        "create": "true",
+        "update": "true",
+        "delete": "request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'"
+      }
     },
-    "renderLog": {
-      "title": "Render Log",
-      "description": "Log of AI background replacements and credits consumed",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "userId": { "type": "string" },
-        "userEmail": { "type": "string" },
-        "resolution": { "type": "string", "enum": ["1K", "2K", "4K"] },
-        "creditsDeducted": { "type": "number" },
-        "templateName": { "type": "string" },
-        "renderedImageUrl": { "type": "string" },
-        "timestamp": { "type": "string" },
-        "status": { "type": "string" }
-      },
-      "required": ["userId", "resolution", "creditsDeducted", "templateName"]
+    {
+      "name": "topup_orders",
+      "description": "PayOS and VietQR credit top-up orders.",
+      "documentId": "{orderId}",
+      "fields": [
+        {
+          "name": "orderCode",
+          "type": "number",
+          "description": "Unique numeric order code.",
+          "required": true
+        },
+        {
+          "name": "uid",
+          "type": "string",
+          "description": "User ID who created the order.",
+          "required": true
+        },
+        {
+          "name": "credits",
+          "type": "number",
+          "description": "Number of AI render credits in package.",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "description": "Payment amount in VND.",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "description": "Order status (PENDING, WAITING_APPROVAL, PAID, CANCELLED).",
+          "required": true
+        }
+      ],
+      "rules": {
+        "read": "true",
+        "create": "true",
+        "update": "true",
+        "delete": "request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'"
+      }
     },
-    "aiBackgroundTemplate": {
-      "title": "AI Background Template",
-      "description": "AI background replacement preset template with prompt and thumbnail",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "name_vn": { "type": "string" },
-        "thumbnailUrl": { "type": "string" },
-        "prompt": { "type": "string" },
-        "category": { "type": "string", "enum": ["wedding-arch", "indoor-studio", "nature-outdoor", "art-luxury"] },
-        "isActive": { "type": "boolean" },
-        "order": { "type": "number" },
-        "createdAt": { "type": "string" },
-        "updatedAt": { "type": "string" }
-      },
-      "required": ["id", "name", "name_vn", "thumbnailUrl", "prompt"]
+    {
+      "name": "render_logs",
+      "description": "Audit log of AI photo retouch renders and credit deductions.",
+      "documentId": "{logId}",
+      "fields": [
+        {
+          "name": "uid",
+          "type": "string",
+          "description": "User ID who executed the render.",
+          "required": true
+        },
+        {
+          "name": "resolution",
+          "type": "string",
+          "description": "Render resolution (1K, 2K, 4K).",
+          "required": true
+        },
+        {
+          "name": "creditsCost",
+          "type": "number",
+          "description": "Credits deducted for this render.",
+          "required": true
+        }
+      ],
+      "rules": {
+        "read": "true",
+        "create": "true",
+        "update": "request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'",
+        "delete": "request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'"
+      }
     },
-    "systemSetting": {
-      "title": "System Setting",
-      "description": "Global application configuration and default prompt settings",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "value": { "type": "string" },
-        "updatedAt": { "type": "string" }
+    {
+      "name": "albums",
+      "description": "Album selections, photo annotations, and AI retouched results.",
+      "documentId": "{albumId}",
+      "fields": [
+        {
+          "name": "selectedIds",
+          "type": "array",
+          "description": "List of selected Google Drive photo IDs."
+        },
+        {
+          "name": "annotations",
+          "type": "map",
+          "description": "Map of fileId to array of stroke annotations and retouch notes."
+        },
+        {
+          "name": "retouched",
+          "type": "map",
+          "description": "Map of fileId to AI retouched image URLs."
+        },
+        {
+          "name": "updatedAt",
+          "type": "timestamp",
+          "description": "Timestamp of the last update."
+        }
+      ],
+      "rules": {
+        "read": "true",
+        "create": "true",
+        "update": "true",
+        "delete": "request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'"
+      }
+    },
+    {
+      "name": "link_history",
+      "description": "Log of photo filter links created by members.",
+      "documentId": "{historyId}",
+      "fields": [
+        {
+          "name": "folderId",
+          "type": "string",
+          "description": "Google Drive folder ID.",
+          "required": true
+        },
+        {
+          "name": "driveUrl",
+          "type": "string",
+          "description": "Original Google Drive link.",
+          "required": true
+        },
+        {
+          "name": "creatorEmail",
+          "type": "string",
+          "description": "Email of the member who created the link."
+        },
+        {
+          "name": "creatorName",
+          "type": "string",
+          "description": "Display name of the creator."
+        },
+        {
+          "name": "creatorRole",
+          "type": "string",
+          "description": "Role of the creator (admin, vip, user, guest)."
+        },
+        {
+          "name": "photoCount",
+          "type": "number",
+          "description": "Total photos in this folder."
+        },
+        {
+          "name": "createdAt",
+          "type": "timestamp",
+          "description": "When the link was created."
+        }
+      ],
+      "rules": {
+        "read": "true",
+        "create": "true",
+        "update": "true",
+        "delete": "request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'"
       }
     }
-  },
-  "firestore": {
-    "/users/{userId}": {
-      "schema": "user",
-      "description": "User profiles and render credits"
-    },
-    "/topupRequests/{requestId}": {
-      "schema": "topupRequest",
-      "description": "Top-up requests created by users and reviewed by admins"
-    },
-    "/payosOrders/{orderId}": {
-      "schema": "payosOrder",
-      "description": "PayOS payment orders and status"
-    },
-    "/renderLogs/{logId}": {
-      "schema": "renderLog",
-      "description": "Logs of user AI rendering operations"
-    },
-    "/aiBackgroundTemplates/{templateId}": {
-      "schema": "aiBackgroundTemplate",
-      "description": "AI background templates for replacing backgrounds"
-    },
-    "/systemSettings/{settingId}": {
-      "schema": "systemSetting",
-      "description": "Global system configurations including default master prompt"
-    }
-  }
+  ]
 }

@@ -1,380 +1,397 @@
-import { useState, useRef, useEffect } from 'react';
-import {
-  FrameSlot,
-  PosterSettings,
-  TemplateId,
-  TextConfig,
-} from './types';
-import {
-  DEFAULT_POSTER_SETTINGS,
-  DEFAULT_TEXT_CONFIG,
-  SAMPLE_WEDDING_PHOTOS,
-  TEMPLATES,
-} from './data/constants';
-import { Navbar } from './components/Navbar';
-import { PosterCanvas } from './components/PosterCanvas';
-import { EditorSidebar } from './components/EditorSidebar';
-import { PhotoCropModal } from './components/PhotoCropModal';
-import { BatchUploadModal } from './components/BatchUploadModal';
-import { OrderPrintModal } from './components/OrderPrintModal';
-import { AIBackgroundModal } from './components/AIBackgroundModal';
-import { toJpeg } from 'html-to-image';
-import { setDpiInJpegDataUrl } from './utils/imageUtils';
-import { getEmbeddedFontCSS, prefetchCommonFonts } from './utils/fontEmbedder';
+import { useState, useEffect } from 'react';
+import Landing from './components/Landing';
+import Gallery from './components/Gallery';
+import LocalFilter from './components/LocalFilter';
+import AdminDashboard from './components/AdminDashboard';
+import CreditTopupModal from './components/CreditTopupModal';
+import VIPAccessModal, { VIPModalStep } from './components/VIPAccessModal';
+import { auth, UserProfile, db, syncUserCreditsWithServer } from './firebase';
+import { onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 
 export default function App() {
-  const [templateId, setTemplateId] = useState<TemplateId>('classic-10');
-  const [textConfig, setTextConfig] = useState<TextConfig>(DEFAULT_TEXT_CONFIG);
-  const [posterSettings, setPosterSettings] = useState<PosterSettings>(DEFAULT_POSTER_SETTINGS);
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [showFilter, setShowFilter] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [showTopupModal, setShowTopupModal] = useState(false);
+  const [initialFileList, setInitialFileList] = useState('');
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(() => {
+    try {
+      localStorage.removeItem('photobook_custom_firebase_config');
+      localStorage.removeItem('photobook_saved_accounts');
+    } catch (e) {}
 
-  // Initialize slots
-  const [slots, setSlots] = useState<FrameSlot[]>(() => {
-    return Array.from({ length: 10 }, (_, i) => ({
-      id: `slot-${i}`,
-      imageUri: SAMPLE_WEDDING_PHOTOS[i] || null,
-      zoom: 1,
-      offsetX: 0,
-      offsetY: 0,
-      filter: 'none',
-      rotation: 0,
-    }));
+    const saved = localStorage.getItem('photobook_local_user');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (!parsed?.uid || typeof parsed !== 'object') {
+          localStorage.removeItem('photobook_local_user');
+          return null;
+        }
+        if (parsed.email === 'huyitcom@gmail.com' || parsed.email?.includes('huyitcom')) {
+          parsed.role = 'admin';
+        }
+        if (typeof parsed.credits !== 'number') {
+          parsed.credits = parsed.role === 'admin' ? 25 : 3;
+        }
+        return parsed;
+      } catch (e) {
+        localStorage.removeItem('photobook_local_user');
+        return null;
+      }
+    }
+    return null;
+  });
+  const [pendingFileList, setPendingFileList] = useState('');
+  const [vipModalStep, setVipModalStep] = useState<VIPModalStep>('closed');
+  const [impersonatedUser, setImpersonatedUser] = useState<UserProfile | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('photobook_admin_view_as_user');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.uid) return parsed;
+      }
+    } catch {}
+    return null;
   });
 
-  const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
-  const [editingSlot, setEditingSlot] = useState<{ slot: FrameSlot; index: number } | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
+  const isRealAdmin =
+    userProfile?.role === 'admin' ||
+    userProfile?.email === 'huyitcom@gmail.com' ||
+    Boolean(userProfile?.email?.includes('huyitcom'));
 
-  // Modals
-  const [isBatchUploadOpen, setIsBatchUploadOpen] = useState(false);
-  const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
-  const [isAIBackgroundOpen, setIsAIBackgroundOpen] = useState(false);
-  const [aiTargetSlotIndex, setAiTargetSlotIndex] = useState(0);
-  const [aiInitialTemplateId, setAiInitialTemplateId] = useState<string | undefined>(undefined);
-
-  const handleOpenAIBackground = (_slotIndex: number = 0, templateId?: string) => {
-    // Tự động set layout số 1 (loại 1 ảnh full)
-    handleTemplateChange('ai-full-frame');
-    setActiveSlotIndex(0);
-    setAiTargetSlotIndex(0);
-    setAiInitialTemplateId(templateId);
-    setIsAIBackgroundOpen(true);
+  const handleStartImpersonation = (target: UserProfile | null) => {
+    setImpersonatedUser(target);
+    try {
+      if (target) {
+        sessionStorage.setItem('photobook_admin_view_as_user', JSON.stringify(target));
+      } else {
+        sessionStorage.removeItem('photobook_admin_view_as_user');
+      }
+    } catch {}
   };
 
-  const posterRef = useRef<HTMLDivElement>(null);
+  const effectiveUserProfile: UserProfile | null =
+    isRealAdmin && impersonatedUser ? impersonatedUser : userProfile;
 
-  // Pre-warm Google Fonts cache for instant, 100% accurate font export
-  useEffect(() => {
-    prefetchCommonFonts();
-  }, []);
-
-  // Adjust slot count and auto-sync aspect ratio when template changes
-  const handleTemplateChange = (newTemplateId: TemplateId) => {
-    setTemplateId(newTemplateId);
-    const selectedTemplate = TEMPLATES.find((t) => t.id === newTemplateId);
-    const targetCount = selectedTemplate ? selectedTemplate.slotCount : 10;
-
-    if (newTemplateId === 'ai-full-frame') {
-      setPosterSettings((prev) => ({
-        ...prev,
-        aspectRatio: '2:3',
-        outerMargin: 0,
-        gap: 0,
-      }));
+  const updateUserProfile = (profile: UserProfile | null) => {
+    // If Admin is currently impersonating another user and a child component updates profile state
+    if (isRealAdmin && impersonatedUser && profile && profile.uid === impersonatedUser.uid) {
+      handleStartImpersonation(profile);
+      return;
+    }
+    // If logging out while impersonating, just exit impersonation instead of logging out Admin
+    if (isRealAdmin && impersonatedUser && profile === null) {
+      handleStartImpersonation(null);
+      return;
+    }
+    setUserProfile(profile);
+    if (profile) {
+      localStorage.setItem('photobook_local_user', JSON.stringify(profile));
     } else {
-      if (selectedTemplate?.aspectRatio && selectedTemplate.aspectRatio !== posterSettings.aspectRatio) {
-        setPosterSettings((prev) => ({
-          ...prev,
-          aspectRatio: selectedTemplate.aspectRatio,
-          outerMargin: prev.outerMargin === 0 ? 16 : prev.outerMargin,
-          gap: prev.gap === 0 ? 6 : prev.gap,
-        }));
-      } else if (posterSettings.outerMargin === 0) {
-        setPosterSettings((prev) => ({
-          ...prev,
-          outerMargin: 16,
-          gap: 6,
-        }));
-      }
-    }
-
-    setSlots((prev) => {
-      if (prev.length === targetCount) return prev;
-      if (prev.length < targetCount) {
-        const added = Array.from({ length: targetCount - prev.length }, (_, i) => ({
-          id: `slot-${prev.length + i}`,
-          imageUri: SAMPLE_WEDDING_PHOTOS[(prev.length + i) % SAMPLE_WEDDING_PHOTOS.length] || null,
-          zoom: 1,
-          offsetX: 0,
-          offsetY: 0,
-          filter: 'none',
-          rotation: 0,
-        }));
-        return [...prev, ...added];
-      }
-      return prev.slice(0, targetCount);
-    });
-  };
-
-  // Single Slot Image Update
-  const handleSlotImageChange = (index: number, imageUri: string) => {
-    setSlots((prev) => {
-      const updated = [...prev];
-      if (updated[index]) {
-        updated[index] = {
-          ...updated[index],
-          imageUri,
-          zoom: 1,
-          offsetX: 0,
-          offsetY: 0,
-        };
-      }
-      return updated;
-    });
-  };
-
-  // Update Slot Configuration
-  const handleUpdateSlot = (updatedSlot: FrameSlot) => {
-    setSlots((prev) =>
-      prev.map((s) => (s.id === updatedSlot.id ? updatedSlot : s))
-    );
-    if (editingSlot && editingSlot.slot.id === updatedSlot.id) {
-      setEditingSlot({ ...editingSlot, slot: updatedSlot });
+      localStorage.removeItem('photobook_local_user');
+      handleStartImpersonation(null);
     }
   };
 
-  // Remove Photo from Slot
-  const handleRemovePhoto = (slotId: string) => {
-    setSlots((prev) =>
-      prev.map((s) =>
-        s.id === slotId
-          ? { ...s, imageUri: null, zoom: 1, offsetX: 0, offsetY: 0, filter: 'none' }
-          : s
-      )
-    );
-  };
-
-  // Batch Apply Uploaded Photos
-  const handleApplyBatchPhotos = (images: string[]) => {
-    setSlots((prev) => {
-      const updated = [...prev];
-      images.forEach((img, idx) => {
-        if (idx < updated.length) {
-          updated[idx] = {
-            ...updated[idx],
-            imageUri: img,
-            zoom: 1,
-            offsetX: 0,
-            offsetY: 0,
-          };
-        }
+  // Sync existing user with server on initial load and when modals close/open
+  useEffect(() => {
+    if (userProfile?.uid) {
+      syncUserCreditsWithServer(userProfile).then((synced) => {
+        setUserProfile(synced);
+        localStorage.setItem('photobook_local_user', JSON.stringify(synced));
       });
-      return updated;
-    });
-  };
-
-  // Standard 300 DPI Print Dimensions (7087 x 10630 for 60x90cm / 10630 x 7087 for 90x60cm landscape)
-  const getPrintDimensions = (aspectRatio: string) => {
-    switch (aspectRatio) {
-      case '3:2': // 90 x 60 cm at 300 DPI (10630 x 7087 px)
-        return { width: 10630, height: 7087 };
-      case '2:3': // 60 x 90 cm at 300 DPI (7087 x 10630 px)
-        return { width: 7087, height: 10630 };
-      case '3:4': // 50 x 75 cm at 300 DPI
-        return { width: 5906, height: 7874 };
-      case '22:30': // 22 x 30 cm at 300 DPI
-        return { width: 2598, height: 3543 };
-      case '1:1': // 90 x 90 cm at 300 DPI
-        return { width: 7087, height: 7087 };
-      case '9:16': // 60 x 106 cm at 300 DPI
-        return { width: 7087, height: 12600 };
-      case '80:180': // 80 x 180 cm standee at 200 DPI (6299 x 14173 px)
-        return { width: 6299, height: 14173 };
-      default:
-        return { width: 7087, height: 10630 };
     }
-  };
+  }, [userProfile?.uid, showTopupModal, showAdmin]);
 
-  // Get Canvas Image Data URL for Order Email Submission & High-Res Export (High-Resolution 300DPI JPEG)
-  const handleGetDesignDataUrl = async (options?: { forEmailOrder?: boolean }): Promise<string | null> => {
-    if (!posterRef.current) return null;
-
-    // Temporarily activate export mode and unselect any active slot to hide all UI controls and selection rings
-    setActiveSlotIndex(null);
-    setIsExporting(true);
-    posterRef.current.classList.add('export-mode');
-
-    // Filter to strictly exclude any UI action buttons, overlays or controls from the captured canvas
-    const exportFilter = (node: Node) => {
-      if (node instanceof HTMLElement) {
-        if (
-          node.dataset?.noExport === 'true' ||
-          node.classList?.contains('no-export') ||
-          node.getAttribute('data-no-export') === 'true'
-        ) {
-          return false;
-        }
-      }
-      return true;
-    };
-
-    // Wait a brief tick for React state to re-render without editing controls
-    await new Promise((resolve) => setTimeout(resolve, 60));
+  // Real-time Firestore listener on current user document (only when authenticated with Firebase Auth)
+  useEffect(() => {
+    if (!db || !userProfile?.uid) return;
+    // Only attach direct Firestore listener if Firebase Auth session matches the UID
+    if (!auth?.currentUser || auth.currentUser.uid !== userProfile.uid) return;
 
     try {
-      const { width: targetWidth } = getPrintDimensions(posterSettings.aspectRatio);
-      const baseWidth = posterSettings.aspectRatio === '3:2' ? 820 : posterSettings.aspectRatio === '80:180' ? 520 : 560;
-      const elemWidth = posterRef.current.offsetWidth || baseWidth;
-      const fullPixelRatio = targetWidth / elemWidth;
-
-      // Get custom fonts embedded directly as base64 CSS to prevent font substitution fallback
-      const fontEmbedCSS = await getEmbeddedFontCSS(posterRef.current, [
-        textConfig.namesFont,
-        textConfig.taglineFont,
-        textConfig.dateFont,
-        textConfig.connectorFont,
-        textConfig.subtextFont,
-      ]);
-
-      // For email order submission, keep payload under Vercel's 4.5MB serverless request body limit
-      // while still delivering a high-res ~2000-3000px 300DPI print file.
-      // For direct VIP download, try full 300DPI first and step down if browser canvas hits GPU max size (which returns "data:,").
-      const candidateRatios = options?.forEmailOrder
-        ? [3.5, 2.5, 2, 1.5]
-        : [fullPixelRatio, 6, 4, 3, 2];
-
-      const maxBase64Length = options?.forEmailOrder ? 3.8 * 1024 * 1024 : Infinity;
-
-      for (const ratio of candidateRatios) {
-        try {
-          const quality = options?.forEmailOrder && ratio >= 3 ? 0.86 : 0.92;
-          const rawDataUrl = await toJpeg(posterRef.current, {
-            pixelRatio: ratio,
-            quality,
-            backgroundColor: posterSettings.bgColor || '#ffffff',
-            fontEmbedCSS,
-            filter: exportFilter,
-          });
-
-          // Note: when canvas exceeds browser max area, canvas.toDataURL() returns "data:," without throwing!
-          if (
-            rawDataUrl &&
-            rawDataUrl.startsWith('data:image/jpeg;base64,') &&
-            rawDataUrl.length > 5000 &&
-            rawDataUrl.length <= maxBase64Length
-          ) {
-            return setDpiInJpegDataUrl(rawDataUrl, 300);
+      const unsub = onSnapshot(
+        doc(db, 'users', userProfile.uid),
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (typeof data.credits === 'number' || data.role) {
+              setUserProfile((prev) => {
+                if (!prev) return prev;
+                const next: UserProfile = {
+                  ...prev,
+                  credits: typeof data.credits === 'number' ? data.credits : prev.credits,
+                  renderCount: typeof data.renderCount === 'number' ? data.renderCount : prev.renderCount,
+                  role:
+                    prev.email === 'huyitcom@gmail.com' || prev.email?.includes('huyitcom')
+                      ? 'admin'
+                      : data.role || prev.role,
+                };
+                localStorage.setItem('photobook_local_user', JSON.stringify(next));
+                return next;
+              });
+            }
           }
-        } catch (tierErr) {
-          console.warn(`Export at pixelRatio ${ratio} failed, trying next tier:`, tierErr);
+        },
+        () => {
+          // Silently ignore permission-denied errors; server API sync handles credit state
         }
-      }
+      );
+      return () => unsub();
+    } catch {}
+  }, [userProfile?.uid]);
 
-      return null;
-    } finally {
-      // Restore UI controls and normal editing mode
-      posterRef.current?.classList.remove('export-mode');
-      setIsExporting(false);
+  useEffect(() => {
+    if (!auth) return;
+
+    try {
+      const unsubscribe = onAuthStateChanged(auth, async (user) => {
+        if (user) {
+          try {
+            const isOwnerAdmin =
+              user.email === 'huyitcom@gmail.com' || Boolean(user.email?.includes('huyitcom'));
+            let role: 'user' | 'vip' | 'admin' = isOwnerAdmin ? 'admin' : 'user';
+
+            let profile: UserProfile = {
+              uid: user.uid,
+              email: user.email,
+              displayName: user.displayName || user.email?.split('@')[0] || 'Tài khoản Google',
+              photoURL: user.photoURL,
+              role,
+              credits: isOwnerAdmin ? 25 : 3,
+              renderCount: 0,
+            };
+
+            if (db) {
+              const userDoc = await getDoc(doc(db, 'users', user.uid));
+              if (userDoc.exists()) {
+                const data = userDoc.data();
+                profile = {
+                  ...profile,
+                  ...data,
+                  uid: user.uid,
+                  email: user.email,
+                  displayName: user.displayName || data.displayName,
+                  photoURL: user.photoURL || data.photoURL,
+                  role: isOwnerAdmin ? 'admin' : (data.role || role),
+                  credits: typeof data.credits === 'number' ? data.credits : profile.credits,
+                  renderCount: typeof data.renderCount === 'number' ? data.renderCount : 0,
+                } as UserProfile;
+              }
+            }
+            profile = await syncUserCreditsWithServer(profile);
+            setUserProfile(profile);
+            localStorage.setItem('photobook_local_user', JSON.stringify(profile));
+          } catch (error) {
+            console.warn("Could not fetch user profile from Firestore:", error);
+          }
+        } else {
+          const currentLocal = localStorage.getItem('photobook_local_user');
+          if (currentLocal) {
+            try {
+              const parsed = JSON.parse(currentLocal);
+              if (parsed?.uid && !parsed.uid.startsWith('usr_')) {
+                setUserProfile(null);
+                localStorage.removeItem('photobook_local_user');
+              }
+            } catch (e) {}
+          }
+        }
+      });
+
+      return () => unsubscribe();
+    } catch (e) {
+      console.warn("Auth state listener error:", e);
     }
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const folder = params.get('folder');
+    const admin = params.get('admin');
+    const topup = params.get('topup');
+
+    if (admin === 'true' || admin === '1' || params.has('admin')) {
+      setShowAdmin(true);
+    }
+    if (topup === 'success' || topup === 'open') {
+      setShowTopupModal(true);
+    }
+    if (folder) {
+      setFolderId(folder);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const admin = params.get('admin');
+      if (admin === 'true' || admin === '1' || params.has('admin')) {
+        setShowAdmin(true);
+      } else {
+        setShowAdmin(false);
+        const folder = params.get('folder');
+        setFolderId(folder || null);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handleStart = (id: string) => {
+    window.history.pushState({}, '', `?folder=${id}`);
+    setFolderId(id);
   };
 
-  // Reset All to Default
-  const handleResetAll = () => {
-    if (confirm('Khôi phục lại thiết lập mặc định ban đầu?')) {
-      setTemplateId('classic-10');
-      setTextConfig(DEFAULT_TEXT_CONFIG);
-      setPosterSettings(DEFAULT_POSTER_SETTINGS);
+  const handleBack = () => {
+    window.history.pushState({}, '', '/');
+    setFolderId(null);
+    setShowFilter(false);
+    setShowAdmin(false);
+  };
+
+  const handleOpenFilter = (fileList = '') => {
+    setInitialFileList(fileList);
+    setShowFilter(true);
+  };
+
+  const handleRequestOpenFilter = (fileList = '') => {
+    setPendingFileList(fileList);
+    if (!effectiveUserProfile) {
+      setVipModalStep('login_required');
+      return;
     }
+    if (effectiveUserProfile.role === 'vip' || effectiveUserProfile.role === 'admin') {
+      handleOpenFilter(fileList);
+      return;
+    }
+    setVipModalStep('customer_check');
+  };
+
+  const handleGrantAccess = () => {
+    handleOpenFilter(pendingFileList);
+  };
+
+  const handleCloseFilter = () => {
+    setShowFilter(false);
   };
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-stone-100 font-sans text-stone-900 selection:bg-sky-200 selection:text-sky-900">
-      {/* Top Navbar */}
-      <Navbar
-        onOpenOrderModal={() => {
-          setActiveSlotIndex(null);
-          setIsOrderModalOpen(true);
-        }}
-        onResetAll={handleResetAll}
-        onOpenBatchUpload={() => setIsBatchUploadOpen(true)}
-      />
-
-      {/* Main App Layout: Left Workspace + Right Control Panel */}
-      <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
-        {/* Workspace Center Display */}
-        <main className="flex-1 min-h-0 bg-stone-200/60 overflow-hidden p-2 sm:p-4 flex flex-col items-center justify-center">
-          <div className="w-full flex-1 min-h-0 flex flex-col items-center justify-center">
-            <PosterCanvas
-              templateId={templateId}
-              slots={slots}
-              textConfig={textConfig}
-              posterSettings={posterSettings}
-              activeSlotIndex={activeSlotIndex}
-              onSelectSlot={(index) => setActiveSlotIndex(index)}
-              onSlotImageChange={handleSlotImageChange}
-              onUpdateSlot={handleUpdateSlot}
-              onOpenCropModal={(slot, index) => setEditingSlot({ slot, index })}
-              onOpenAIBackground={handleOpenAIBackground}
-              posterRef={posterRef}
-              isExporting={isExporting}
-            />
-
-            <p className="text-xs text-stone-500 mt-2 shrink-0 text-center">
-              💡 Kéo thả file ảnh trực tiếp vào từng ô, hoặc kéo di chuột trên ảnh để chỉnh vị trí lên/xuống/trái/phải.
-            </p>
+    <div className="min-h-screen bg-sky-50 font-sans text-slate-900 flex flex-col">
+      {/* Top Banner when Admin is viewing as a specific user */}
+      {isRealAdmin && impersonatedUser && (
+        <div className="sticky top-0 z-50 bg-gradient-to-r from-indigo-950 via-purple-950 to-slate-950 border-b border-amber-500/40 text-white px-4 py-2 shadow-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] uppercase tracking-wider">
+              Chế độ Admin Xem Thử
+            </span>
+            <span className="text-slate-300">Đang xem giao diện & dữ liệu dưới góc nhìn của:</span>
+            <span className="font-extrabold text-amber-300">
+              {impersonatedUser.displayName || 'Thành viên'} ({impersonatedUser.email})
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-white/10 text-sky-300 font-bold text-[10px] uppercase">
+              {impersonatedUser.role?.toUpperCase()} • {impersonatedUser.credits ?? 0} lượt
+            </span>
           </div>
-        </main>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAdmin(true)}
+              className="px-2.5 py-1 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-400/40 text-white font-bold transition cursor-pointer"
+            >
+              Đổi thành viên khác
+            </button>
+            <button
+              type="button"
+              onClick={() => handleStartImpersonation(null)}
+              className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black transition cursor-pointer shadow"
+            >
+              Thoát chế độ xem thử (Về Admin)
+            </button>
+          </div>
+        </div>
+      )}
 
-
-        {/* Right Editor Controls Sidebar */}
-        <EditorSidebar
-          templateId={templateId}
-          onChangeTemplate={handleTemplateChange}
-          textConfig={textConfig}
-          onChangeTextConfig={setTextConfig}
-          posterSettings={posterSettings}
-          onChangePosterSettings={setPosterSettings}
-          onOpenAIBackground={(tmplId) => {
-            handleOpenAIBackground(0, tmplId);
+      {showFilter ? (
+        <LocalFilter onBack={handleCloseFilter} initialFileList={initialFileList} />
+      ) : folderId ? (
+        <Gallery 
+          folderId={folderId} 
+          onBack={handleBack} 
+          onOpenFilter={handleRequestOpenFilter}
+          userProfile={effectiveUserProfile}
+          setUserProfile={updateUserProfile}
+          onOpenVIPModal={() => {
+            if (!effectiveUserProfile) {
+              setVipModalStep('login_required');
+            } else {
+              setShowTopupModal(true);
+            }
           }}
+          onOpenTopupModal={() => setShowTopupModal(true)}
+          onOpenAdmin={() => setShowAdmin(true)}
         />
-      </div>
-
-      {/* Modals */}
-      {editingSlot && (
-        <PhotoCropModal
-          slot={editingSlot.slot}
-          slotIndex={editingSlot.index}
-          onClose={() => setEditingSlot(null)}
-          onUpdateSlot={handleUpdateSlot}
-          onRemovePhoto={handleRemovePhoto}
-          onOpenAIBackground={handleOpenAIBackground}
+      ) : (
+        <Landing 
+          onStart={handleStart} 
+          onOpenFilter={() => handleRequestOpenFilter('')} 
+          userProfile={effectiveUserProfile}
+          setUserProfile={updateUserProfile}
+          onOpenTopupModal={() => setShowTopupModal(true)}
+          onOpenAdmin={() => setShowAdmin(true)}
         />
       )}
 
-      <BatchUploadModal
-        isOpen={isBatchUploadOpen}
-        onClose={() => setIsBatchUploadOpen(false)}
-        onApplyPhotos={handleApplyBatchPhotos}
-        currentSlotsCount={slots.length}
+      {/* PayOS VietQR Credit Top-up Modal */}
+      <CreditTopupModal
+        isOpen={showTopupModal}
+        onClose={() => setShowTopupModal(false)}
+        userProfile={effectiveUserProfile}
+        onUpdateUserProfile={updateUserProfile}
+        onOpenAuthModal={() => setVipModalStep('login_required')}
       />
 
-      <OrderPrintModal
-        isOpen={isOrderModalOpen}
-        onClose={() => setIsOrderModalOpen(false)}
-        textConfig={textConfig}
-        posterSettings={posterSettings}
-        templateId={templateId}
-        onGetDesignDataUrl={handleGetDesignDataUrl}
-      />
+      {/* Admin Dashboard Modal */}
+      {showAdmin && (
+        <AdminDashboard
+          onBack={() => {
+            setShowAdmin(false);
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('admin') === 'true') {
+              params.delete('admin');
+              const qs = params.toString();
+              window.history.pushState({}, '', qs ? `?${qs}` : '/');
+            }
+          }}
+          currentUser={userProfile}
+          onUpdateCurrentUser={(updated) => {
+            setUserProfile(updated);
+            localStorage.setItem('photobook_local_user', JSON.stringify(updated));
+          }}
+          impersonatedUser={impersonatedUser}
+          onImpersonateUser={(target) => {
+            handleStartImpersonation(target);
+            setShowAdmin(false);
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('admin') === 'true') {
+              params.delete('admin');
+              const qs = params.toString();
+              window.history.pushState({}, '', qs ? `?${qs}` : '/');
+            }
+          }}
+        />
+      )}
 
-      <AIBackgroundModal
-        isOpen={isAIBackgroundOpen}
-        onClose={() => setIsAIBackgroundOpen(false)}
-        slots={slots}
-        initialSlotIndex={aiTargetSlotIndex}
-        initialTemplateId={aiInitialTemplateId}
-        onApplyImageToSlot={(idx, newImg) => handleSlotImageChange(idx, newImg)}
+      <VIPAccessModal
+        step={vipModalStep}
+        onClose={() => setVipModalStep('closed')}
+        userProfile={effectiveUserProfile}
+        setUserProfile={updateUserProfile}
+        onGrantAccess={handleGrantAccess}
       />
     </div>
   );
 }
+
