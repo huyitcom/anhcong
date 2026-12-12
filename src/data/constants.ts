@@ -166,7 +166,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     slotCount: 4,
     aspectRatio: '22:30',
     category: 'hop-album',
-    previewThumbnail: '/assets/aistudio/image_ad331e72.png'
+    previewThumbnail: 'https://www.photobookvietnam.net/images/thiet-ke-anh-cong-mien-phi-21.jpg'
   },
   {
     id: 'album-love-arch-2',
@@ -175,7 +175,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     slotCount: 2,
     aspectRatio: '22:30',
     category: 'hop-album',
-    previewThumbnail: '/assets/aistudio/image_bd945085.png'
+    previewThumbnail: 'https://www.photobookvietnam.net/images/thiet-ke-anh-cong-mien-phi-22.jpg'
   },
   {
     id: 'album-royal-red-4',
@@ -184,7 +184,7 @@ export const TEMPLATES: TemplateDefinition[] = [
     slotCount: 4,
     aspectRatio: '22:30',
     category: 'hop-album',
-    previewThumbnail: '/assets/aistudio/image_232140fc.png'
+    previewThumbnail: 'https://www.photobookvietnam.net/images/thiet-ke-anh-cong-mien-phi-23.jpg'
   },
   {
     id: 'standee-sweet-8',
