@@ -1722,6 +1722,475 @@ export const PosterCanvas: React.FC<PosterCanvasProps> = ({
           </div>
         )}
 
+        {/* Mẫu 21: Hộp đựng album 4 ảnh lưới 2x2 kèm khung chữ mờ THE WEDDING ở giữa */}
+        {templateId === 'album-grid-4-overlay' && (
+          <div className="w-full h-full relative overflow-hidden">
+            {/* 2x2 Photo Grid */}
+            <div
+              className="w-full h-full grid grid-cols-2 grid-rows-2"
+              style={{ gap: `${posterSettings.gap}px` }}
+            >
+              <div className="w-full h-full min-h-0">{renderSlot(0, 'w-full h-full')}</div>
+              <div className="w-full h-full min-h-0">{renderSlot(1, 'w-full h-full')}</div>
+              <div className="w-full h-full min-h-0">{renderSlot(2, 'w-full h-full')}</div>
+              <div className="w-full h-full min-h-0">{renderSlot(3, 'w-full h-full')}</div>
+            </div>
+
+            {/* Center Translucent Dark Overlay Card */}
+            {textConfig.showText !== false && (
+              <div
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none select-none flex flex-col items-center justify-center text-center px-5 py-3.5"
+                style={{
+                  width: '45%',
+                  minWidth: '210px',
+                  backgroundColor: 'rgba(18, 14, 14, 0.54)',
+                  backdropFilter: 'blur(1.5px)',
+                }}
+              >
+                {/* Title: THE WEDDING */}
+                {(() => {
+                  const rawTag = (textConfig.tagline || '').trim();
+                  const isDefaultTag = !rawTag || rawTag.toUpperCase() === 'SAVE THE DATE' || rawTag.toUpperCase() === 'THE WEDDING';
+                  const titleFont = textConfig.taglineFont === 'Montserrat' ? 'Cormorant Garamond, Bodoni Moda, serif' : textConfig.taglineFont;
+                  return isDefaultTag ? (
+                    <div
+                      style={{
+                        fontFamily: titleFont,
+                        color: '#ffffff',
+                        letterSpacing: '0.06em',
+                        lineHeight: 1.02,
+                        textShadow: '0 2px 10px rgba(0,0,0,0.35)',
+                      }}
+                      className="flex flex-col items-center font-light uppercase"
+                    >
+                      <span className="text-[36px]">THE</span>
+                      <span className="text-[36px]">WEDDING</span>
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        fontFamily: titleFont,
+                        color: '#ffffff',
+                        letterSpacing: '0.06em',
+                        lineHeight: 1.05,
+                        textShadow: '0 2px 10px rgba(0,0,0,0.35)',
+                      }}
+                      className="text-[30px] font-light uppercase"
+                    >
+                      {rawTag}
+                    </div>
+                  );
+                })()}
+
+                {/* Couple Names */}
+                <div
+                  style={{
+                    fontFamily: textConfig.namesFont === 'Bodoni Moda' ? 'Cormorant Garamond, Playfair Display, serif' : textConfig.namesFont,
+                    color: '#ffffff',
+                    letterSpacing: '0.03em',
+                    textShadow: '0 1px 6px rgba(0,0,0,0.45)',
+                  }}
+                  className="text-[16px] font-normal mt-1.5 leading-snug"
+                >
+                  {textConfig.groomName} {textConfig.connector === 'and' ? '&' : (textConfig.connector || '&')} {textConfig.brideName}
+                </div>
+
+                {/* Bottom-Right Date */}
+                {textConfig.dateText && (
+                  <div
+                    style={{
+                      fontFamily: textConfig.dateFont === 'Bodoni Moda' ? 'Cormorant Garamond, Montserrat, sans-serif' : textConfig.dateFont,
+                      color: 'rgba(255,255,255,0.95)',
+                      letterSpacing: '0.08em',
+                      textShadow: '0 1px 4px rgba(0,0,0,0.45)',
+                    }}
+                    className="w-full text-right text-[13px] font-medium mt-1 pr-1"
+                  >
+                    {textConfig.dateText.replace(/\n/g, '.')}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Mẫu 22: Hộp đựng album 2 khung vòm Arch lồng chữ LO-VE & Happy Wedding viết tay */}
+        {templateId === 'album-love-arch-2' && (
+          <div className="w-full h-full relative overflow-hidden">
+            {/* Top Handwritten Script Heading: Happy Wedding */}
+            {textConfig.showText !== false && (
+              <div
+                className="absolute inset-x-0 top-[2.5%] z-30 flex justify-center pointer-events-none select-none px-4"
+              >
+                <span
+                  style={{
+                    fontFamily: textConfig.taglineFont === 'Montserrat' ? "'Alex Brush', 'Great Vibes', cursive" : textConfig.taglineFont,
+                    color: textConfig.taglineColor || '#1c1917',
+                    fontSize: '60px',
+                    lineHeight: 1.05,
+                    textShadow: '2px 5px 7px rgba(0,0,0,0.22)',
+                  }}
+                  className="font-normal tracking-wide"
+                >
+                  {!textConfig.tagline || textConfig.tagline.toUpperCase() === 'SAVE THE DATE'
+                    ? 'Happy Wedding'
+                    : textConfig.tagline}
+                </span>
+              </div>
+            )}
+
+            {/* Giant Muted Serif "LO" tucked behind upper-right arch */}
+            <div
+              className="absolute left-[13%] top-[26.5%] z-0 pointer-events-none select-none"
+              style={{
+                fontFamily: "'Cormorant Garamond', 'Bodoni Moda', Georgia, serif",
+                fontSize: '148px',
+                lineHeight: 0.82,
+                color: '#767575',
+                letterSpacing: '-0.02em',
+                textShadow: '3px 6px 9px rgba(0,0,0,0.22)',
+              }}
+            >
+              LO
+            </div>
+
+            {/* Upper-Right Arch Photo (Slot 0) + Curved Couple Names */}
+            <div
+              className="absolute right-[4.5%] top-[19.5%] w-[50%] h-[44.5%] z-10"
+            >
+              <div className="w-full h-full rounded-t-full overflow-hidden shadow-xs">
+                {renderSlot(0, 'w-full h-full rounded-t-full')}
+              </div>
+
+              {/* Curved Couple Names along top-right arch rim */}
+              {textConfig.showText !== false && (
+                <svg
+                  viewBox="0 0 264 160"
+                  className="absolute top-0 left-0 w-full h-auto pointer-events-none select-none overflow-visible z-30"
+                >
+                  <defs>
+                    <path
+                      id="album-arch-top-names"
+                      d="M -11,132 A 143,143 0 0,1 275,132"
+                    />
+                  </defs>
+                  <text
+                    fill={textConfig.namesColor || '#1c1917'}
+                    fontSize="16.5"
+                    fontWeight="500"
+                    letterSpacing="0.6"
+                    style={{
+                      fontFamily: textConfig.namesFont === 'Bodoni Moda'
+                        ? "'Cormorant Garamond', 'Playfair Display', serif"
+                        : textConfig.namesFont,
+                    }}
+                  >
+                    <textPath
+                      href="#album-arch-top-names"
+                      startOffset="56%"
+                      textAnchor="middle"
+                    >
+                      {`${textConfig.groomName} ${textConfig.connector === 'and' ? '&' : (textConfig.connector || '&')} ${textConfig.brideName}`}
+                    </textPath>
+                  </text>
+                </svg>
+              )}
+            </div>
+
+            {/* Giant Muted Serif "VE" tucked behind lower-left arch */}
+            <div
+              className="absolute left-[54.5%] bottom-[13%] z-10 pointer-events-none select-none"
+              style={{
+                fontFamily: "'Cormorant Garamond', 'Bodoni Moda', Georgia, serif",
+                fontSize: '148px',
+                lineHeight: 0.82,
+                color: '#767575',
+                letterSpacing: '-0.02em',
+                textShadow: '3px 6px 9px rgba(0,0,0,0.22)',
+              }}
+            >
+              VE
+            </div>
+
+            {/* Lower-Left Arch Photo (Slot 1) with clean white separation ring + Curved Date */}
+            <div
+              className="absolute left-[5.5%] bottom-[3%] w-[54%] h-[46.5%] z-20"
+            >
+              <div
+                className="w-full h-full rounded-t-full overflow-hidden"
+                style={{
+                  boxShadow: `0 0 0 6px ${posterSettings.bgColor || '#ffffff'}`,
+                }}
+              >
+                {renderSlot(1, 'w-full h-full rounded-t-full')}
+              </div>
+
+              {/* Curved Date along upper-left arch rim */}
+              {textConfig.showText !== false && textConfig.dateText && (
+                <svg
+                  viewBox="0 0 285 160"
+                  className="absolute top-0 left-0 w-full h-auto pointer-events-none select-none overflow-visible z-30"
+                >
+                  <defs>
+                    <path
+                      id="album-arch-bottom-date"
+                      d="M -11,142.5 A 153.5,153.5 0 0,1 296,142.5"
+                    />
+                  </defs>
+                  <text
+                    fill={textConfig.dateColor || '#1c1917'}
+                    fontSize="14.5"
+                    fontWeight="600"
+                    letterSpacing="0.8"
+                    style={{
+                      fontFamily: textConfig.dateFont === 'Bodoni Moda'
+                        ? "'Cormorant Garamond', 'Playfair Display', serif"
+                        : textConfig.dateFont,
+                    }}
+                  >
+                    <textPath
+                      href="#album-arch-bottom-date"
+                      startOffset="22%"
+                      textAnchor="middle"
+                    >
+                      {textConfig.dateText.replace(/\n/g, '.')}
+                    </textPath>
+                  </text>
+                </svg>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Mẫu 23: Hộp đựng album Đỏ Đô Hoàng Gia (1 ảnh lớn + 3 khung hoa văn cổ điển + Wedding Day) */}
+        {templateId === 'album-royal-red-4' && (() => {
+          const baseHex = (posterSettings.blockBgColor && posterSettings.blockBgColor !== '#8b988f')
+            ? posterSettings.blockBgColor
+            : '#780810';
+          const hexClean = baseHex.replace('#', '');
+          const r = parseInt(hexClean.substring(0, 2), 16) || 120;
+          const g = parseInt(hexClean.substring(2, 4), 16) || 8;
+          const b = parseInt(hexClean.substring(4, 6), 16) || 16;
+
+          const renderFiligreeCorner = (posClass: string, transformVal: string) => (
+            <svg
+              viewBox="0 0 64 64"
+              fill="none"
+              className={`absolute ${posClass} w-[36px] h-[36px] pointer-events-none z-30`}
+              style={{
+                transform: transformVal,
+                filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.45))',
+              }}
+            >
+              {/* Ornate white baroque filigree corner flourish */}
+              <path
+                d="M6 58 C6 40 6 24 8 14 C10 8 16 6 26 6 L58 6"
+                stroke="#ffffff"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+              <path
+                d="M12 56 L12 16 C12 13 13 12 16 12 L56 12"
+                stroke="#ffffff"
+                strokeWidth="1.2"
+                strokeOpacity="0.9"
+              />
+              {/* Outer Corner Scroll Curl */}
+              <path
+                d="M4 22 C1 12 6 3 16 3 C24 3 28 9 24 14 C21 17 16 16 16 12 C16 9 19 8 21 10"
+                stroke="#ffffff"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M22 4 C12 1 3 6 3 16 C3 24 9 28 14 24 C17 21 16 16 12 16"
+                stroke="#ffffff"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              {/* Floral Leaf Accents */}
+              <path
+                d="M28 6 C33 1 40 2 42 6 C38 9 33 9 28 6 Z"
+                fill="#ffffff"
+              />
+              <path
+                d="M6 28 C1 33 2 40 6 42 C9 38 9 33 6 28 Z"
+                fill="#ffffff"
+              />
+              <path
+                d="M16 16 C22 14 27 18 25 24 C20 25 15 21 16 16 Z"
+                fill="#ffffff"
+                fillOpacity="0.9"
+              />
+              {/* Delicate scroll dots & curls */}
+              <circle cx="46" cy="5.5" r="2" fill="#ffffff" />
+              <circle cx="52" cy="7.5" r="1.4" fill="#ffffff" />
+              <circle cx="5.5" cy="46" r="2" fill="#ffffff" />
+              <circle cx="7.5" cy="52" r="1.4" fill="#ffffff" />
+              <circle cx="8" cy="8" r="2.4" fill="#ffffff" />
+            </svg>
+          );
+
+          const renderOrnateFrameSlot = (slotIdx: number) => (
+            <div className="relative w-full h-full p-[7px] flex items-center justify-center">
+              {/* Inner crisp white framed photo */}
+              <div
+                className="w-full h-full bg-white p-[3px] shadow-[0_8px_22px_rgba(0,0,0,0.42)] relative z-10"
+              >
+                <div className="w-full h-full overflow-hidden">
+                  {renderSlot(slotIdx, 'w-full h-full')}
+                </div>
+              </div>
+
+              {/* White thin outer perimeter line */}
+              <div
+                className="absolute inset-[5px] border border-white/90 pointer-events-none z-20"
+                style={{ boxShadow: '0 0 6px rgba(0,0,0,0.35)' }}
+              />
+
+              {/* 4 Symmetric Baroque Filigree Corners */}
+              {renderFiligreeCorner('top-0 left-0', 'none')}
+              {renderFiligreeCorner('top-0 right-0', 'scaleX(-1)')}
+              {renderFiligreeCorner('bottom-0 left-0', 'scaleY(-1)')}
+              {renderFiligreeCorner('bottom-0 right-0', 'scale(-1, -1)')}
+
+              {/* Top & Bottom Center Filigree Crests */}
+              <svg
+                viewBox="0 0 60 16"
+                fill="none"
+                className="absolute top-[0px] left-1/2 -translate-x-1/2 w-[48px] h-[14px] z-30 pointer-events-none"
+                style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.45))' }}
+              >
+                <path d="M4 9 C12 2, 22 2, 30 8 C38 2, 48 2, 56 9" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+                <circle cx="30" cy="6" r="2.6" fill="#ffffff" />
+                <circle cx="16" cy="5.5" r="1.5" fill="#ffffff" />
+                <circle cx="44" cy="5.5" r="1.5" fill="#ffffff" />
+              </svg>
+              <svg
+                viewBox="0 0 60 16"
+                fill="none"
+                className="absolute bottom-[0px] left-1/2 -translate-x-1/2 w-[48px] h-[14px] z-30 pointer-events-none"
+                style={{ transform: 'scaleY(-1)', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.45))' }}
+              >
+                <path d="M4 9 C12 2, 22 2, 30 8 C38 2, 48 2, 56 9" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+                <circle cx="30" cy="6" r="2.6" fill="#ffffff" />
+                <circle cx="16" cy="5.5" r="1.5" fill="#ffffff" />
+                <circle cx="44" cy="5.5" r="1.5" fill="#ffffff" />
+              </svg>
+
+              {/* Left & Right Center Filigree Scrolls */}
+              <svg
+                viewBox="0 0 16 60"
+                fill="none"
+                className="absolute left-[0px] top-1/2 -translate-y-1/2 w-[14px] h-[48px] z-30 pointer-events-none"
+                style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.45))' }}
+              >
+                <path d="M9 4 C2 12, 2 22, 8 30 C2 38, 2 48, 9 56" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+                <circle cx="6" cy="30" r="2.6" fill="#ffffff" />
+                <circle cx="5.5" cy="16" r="1.5" fill="#ffffff" />
+                <circle cx="5.5" cy="44" r="1.5" fill="#ffffff" />
+              </svg>
+              <svg
+                viewBox="0 0 16 60"
+                fill="none"
+                className="absolute right-[0px] top-1/2 -translate-y-1/2 w-[14px] h-[48px] z-30 pointer-events-none"
+                style={{ transform: 'scaleX(-1)', filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.45))' }}
+              >
+                <path d="M9 4 C2 12, 2 22, 8 30 C2 38, 2 48, 9 56" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+                <circle cx="6" cy="30" r="2.6" fill="#ffffff" />
+                <circle cx="5.5" cy="16" r="1.5" fill="#ffffff" />
+                <circle cx="5.5" cy="44" r="1.5" fill="#ffffff" />
+              </svg>
+            </div>
+          );
+
+          return (
+            <div
+              className="w-full h-full relative overflow-hidden"
+              style={{ backgroundColor: baseHex }}
+            >
+              {/* Top Large Full-Bleed Hero Photo (Slot 0) */}
+              <div className="absolute top-0 inset-x-0 h-[75%] z-0">
+                {renderSlot(0, 'w-full h-full')}
+
+                {/* Smooth Crimson Gradient Transition into Bottom Band */}
+                <div
+                  className="absolute inset-x-0 bottom-0 h-[46%] pointer-events-none z-10"
+                  style={{
+                    background: `linear-gradient(to bottom, rgba(${r},${g},${b},0) 0%, rgba(${r},${g},${b},0.22) 32%, rgba(${r},${g},${b},0.72) 68%, rgba(${r},${g},${b},0.98) 92%, ${baseHex} 100%)`,
+                  }}
+                />
+              </div>
+
+              {/* Middle Row: 3 Ornate White Filigree Framed Photos (Slots 1, 2, 3) */}
+              <div
+                className="absolute inset-x-[3.5%] top-[51.5%] h-[25.5%] z-20 grid grid-cols-3 gap-2.5"
+              >
+                {renderOrnateFrameSlot(1)}
+                {renderOrnateFrameSlot(2)}
+                {renderOrnateFrameSlot(3)}
+              </div>
+
+              {/* Bottom Royal Crimson Typography Block */}
+              {textConfig.showText !== false && (
+                <div
+                  className="absolute inset-x-0 bottom-0 h-[22.5%] z-20 flex flex-col items-center justify-center text-center px-6 pb-2 pointer-events-none select-none"
+                >
+                  {/* Wedding Day Airy Script */}
+                  <div
+                    style={{
+                      fontFamily: textConfig.taglineFont === 'Montserrat'
+                        ? "'Alex Brush', 'Great Vibes', cursive"
+                        : textConfig.taglineFont,
+                      color: '#ffffff',
+                      fontSize: '50px',
+                      lineHeight: 1.05,
+                      letterSpacing: '0.07em',
+                      textShadow: '0 2px 8px rgba(0,0,0,0.28)',
+                    }}
+                    className="font-normal"
+                  >
+                    {!textConfig.tagline || textConfig.tagline.toUpperCase() === 'SAVE THE DATE'
+                      ? 'Wedding Day'
+                      : textConfig.tagline}
+                  </div>
+
+                  {/* Couple Names in Vietnamese-friendly Romantic Script */}
+                  <div
+                    style={{
+                      fontFamily: textConfig.namesFont === 'Bodoni Moda'
+                        ? "'Great Vibes', 'Dancing Script', cursive"
+                        : textConfig.namesFont,
+                      color: '#ffffff',
+                      fontSize: '28px',
+                      lineHeight: 1.2,
+                      textShadow: '0 1px 6px rgba(0,0,0,0.25)',
+                    }}
+                    className="font-normal mt-0.5"
+                  >
+                    {textConfig.groomName} {textConfig.connector === 'and' ? '&' : (textConfig.connector || '&')} {textConfig.brideName}
+                  </div>
+
+                  {/* Clean Spaced Date */}
+                  {textConfig.dateText && (
+                    <div
+                      style={{
+                        fontFamily: textConfig.subtextFont || 'Plus Jakarta Sans, Montserrat, sans-serif',
+                        color: 'rgba(255,255,255,0.92)',
+                        fontSize: '13px',
+                        letterSpacing: '0.16em',
+                      }}
+                      className="font-normal mt-1.5"
+                    >
+                      {textConfig.dateText.replace(/\n/g, '.')}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Mẫu 15: Standee 80x180 Sweet Moments */}
         {templateId === 'standee-sweet-8' && (
           <div className="w-full h-full flex flex-col" style={{ gap: `${posterSettings.gap}px` }}>

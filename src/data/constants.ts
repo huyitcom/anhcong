@@ -160,6 +160,33 @@ export const TEMPLATES: TemplateDefinition[] = [
     previewThumbnail: 'https://www.photobookvietnam.net/images/thiet-ke-anh-cong-mien-phi-14.jpg'
   },
   {
+    id: 'album-grid-4-overlay',
+    name: 'Mẫu số 21',
+    description: 'Hộp đựng album 4 ảnh bố cục lưới 2x2 sắc nét kèm khung chữ mờ THE WEDDING nổi bật ngay trung tâm',
+    slotCount: 4,
+    aspectRatio: '22:30',
+    category: 'hop-album',
+    previewThumbnail: '/assets/aistudio/image_ad331e72.png'
+  },
+  {
+    id: 'album-love-arch-2',
+    name: 'Mẫu số 22',
+    description: 'Hộp đựng album phong cách Hàn Quốc: 2 khung vòm Arch lồng chữ LO-VE nghệ thuật, tiêu đề Happy Wedding viết tay và chữ uốn cong theo viền vòm',
+    slotCount: 2,
+    aspectRatio: '22:30',
+    category: 'hop-album',
+    previewThumbnail: '/assets/aistudio/image_bd945085.png'
+  },
+  {
+    id: 'album-royal-red-4',
+    name: 'Mẫu số 23',
+    description: 'Hộp đựng album đỏ đô sang trọng: 1 ảnh lớn chuyển sắc mượt mà, 3 khung ảnh viền hoa văn cổ điển ở giữa và chữ Wedding Day viết tay',
+    slotCount: 4,
+    aspectRatio: '22:30',
+    category: 'hop-album',
+    previewThumbnail: '/assets/aistudio/image_232140fc.png'
+  },
+  {
     id: 'standee-sweet-8',
     name: 'Mẫu số 15',
     description: 'Standee 80x180 cm: Tiêu đề Sweet Moments sang trọng, 1 ảnh lớn phía trên và bố cục 7 ảnh cưới sân vườn bên dưới',

@@ -1,24 +1,19 @@
 @import "tailwindcss";
 
-@keyframes rainbow-border-spin {
-  0% {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
+/* Export Mode: Completely hide editing controls and selection outlines during canvas capture */
+.export-mode .no-export,
+.export-mode [data-no-export="true"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
 }
 
-.animate-rainbow-spin {
-  top: 50% !important;
-  left: 50% !important;
-  transform: translate(-50%, -50%) rotate(0deg);
-  animation: rainbow-border-spin 4.5s linear infinite;
-  will-change: transform;
+.export-mode [data-slot-frame="true"],
+.export-mode .ring-2,
+.export-mode .ring-sky-500,
+.export-mode .ring-sky-400 {
+  transition: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-rainbow-spin {
-    animation: none;
-  }
-}
